@@ -3,355 +3,458 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Wohnbau-Analysator Schweiz (Minimal)</title>
+    <title>Wohnbau-Analysator Schweiz</title>
     <style>
         :root {
-            --m-red: #D40909; --m-blue: #005A9C; --m-yellow: #F9D006;
-            --m-white: #F2F2F2; --m-black: #1A1A1A;
-            /* Greyscale for initial states */
-            --m-grey-dark: #444444; --m-grey-mid: #888888; --m-grey-light: #CCCCCC;
-            
-            /* ADJUSTMENT 1: Added Beige for other grids (Classic minimal tone) */
-            --m-beige: #F5F5DC;
+            --ink: #141414;
+            --paper: #F4F2EE;
+            --card: #FBFAF7;
+            --line: #141414;
+            --muted: #6B6862;
+            --hi: #1F5FA8;   --hi-tint: #D9E5F3;
+            --mid: #E0A800;  --mid-tint: #FBEDBF;
+            --lo: #C8261B;   --lo-tint: #F6D3CF;
+            --ease: cubic-bezier(.2, .8, .2, 1);
         }
+
+        * { box-sizing: border-box; }
 
         body {
-            font-family: 'Helvetica Neue', Arial, sans-serif;
-            background-color: #e5e5e5;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding: 20px;
             margin: 0;
-            overflow-x: hidden;
+            font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+            background: var(--paper);
+            color: var(--ink);
+            -webkit-font-smoothing: antialiased;
         }
 
-        h1 { font-weight: 800; letter-spacing: -1px; text-transform: uppercase; margin-bottom: 20px; text-align: center; font-size: 1.5rem;}
+        .wrap { max-width: 1040px; margin: 0 auto; padding: 40px 24px 32px; }
 
-        /* Mondrian Grid Layout (Recursive Subdivision simulation) */
-        .mondrian-canvas {
+        /* ---------- Header ---------- */
+        header { display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: end; margin-bottom: 22px; }
+        .eyebrow { grid-column: 1 / -1; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
+        h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.8rem); line-height: 1; letter-spacing: -.035em; font-weight: 700; }
+        .intro { grid-column: 1 / 2; margin: 6px 0 0; max-width: 560px; font-size: 14px; line-height: 1.55; color: #3a3833; }
+        .counter { grid-row: 2 / 4; grid-column: 2; text-align: right; font-variant-numeric: tabular-nums; }
+        .counter b { display: block; font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1; letter-spacing: -.04em; }
+        .counter span { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+
+        .progress { height: 3px; background: rgba(0,0,0,.08); margin-bottom: 18px; overflow: hidden; }
+        .progress i { display: block; height: 100%; background: var(--ink); transform-origin: left; transform: scaleX(0); transition: transform .6s var(--ease); }
+
+        /* ---------- Grid ---------- */
+        .canvas {
             display: grid;
             grid-template-columns: repeat(12, 1fr);
             grid-template-rows: repeat(12, 1fr);
-            gap: 6px; /* Optimized border gap */
-            background-color: var(--m-black);
-            padding: 6px;
-            width: 90vw;
-            max-width: 900px;
-            height: 75vh;
-            border: 3px solid var(--m-black);
-            box-shadow: 15px 15px 0px rgba(0,0,0,0.1);
+            gap: 2px;
+            background: var(--line);
+            border: 2px solid var(--line);
+            height: min(68vh, 640px);
         }
 
-        .block {
-            background-color: var(--m-white);
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            padding: 15px;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            overflow: hidden;
-            text-align: center;
-            color: var(--m-black);
-            position: relative;
-        }
-
-        /* Defining 9 parameters in grid areas */
-        .p1 { grid-area: 1 / 1 / 7 / 6; } /* Area: top-left red target */
-        .p2 { grid-area: 1 / 6 / 5 / 10; } 
-        .p3 { grid-area: 1 / 10 / 6 / 13; } /* Area: top-right blue target */
+        .p1 { grid-area: 1 / 1 / 7 / 6; }
+        .p2 { grid-area: 1 / 6 / 5 / 10; }
+        .p3 { grid-area: 1 / 10 / 6 / 13; }
         .p4 { grid-area: 5 / 6 / 9 / 10; }
-        .p5 { grid-area: 7 / 1 / 13 / 4; } /* Area: bottom-left yellow target */
+        .p5 { grid-area: 7 / 1 / 13 / 4; }
         .p6 { grid-area: 7 / 4 / 10 / 6; }
         .p7 { grid-area: 10 / 4 / 13 / 8; }
         .p8 { grid-area: 9 / 8 / 13 / 10; }
-        .p9 { grid-area: 6 / 10 / 13 / 13; } /* Area: right long strip */
+        .p9 { grid-area: 6 / 10 / 13 / 13; }
 
-        /* Interaction Logic for Red/Blue/Yellow Grids */
-        .p1:not(.filled) { background-color: var(--m-grey-dark); color: white; }
-        .p1:hover, .p1.filled { background-color: var(--m-red); color: white; }
-
-        .p3:not(.filled) { background-color: var(--m-grey-mid); color: white; }
-        .p3:hover, .p3.filled { background-color: var(--m-blue); color: white; }
-
-        .p5:not(.filled) { background-color: var(--m-grey-light); }
-        .p5:hover, .p5.filled { background-color: var(--m-yellow); }
-
-        /* ADJUSTMENT 2: Hover logic for OTHER grids changed from Green to Beige */
-        .block:not(.p1):not(.p3):not(.p5):hover { background-color: var(--m-beige); opacity: 1;}
-        .block:not(.p1):not(.p3):not(.p5).filled { background-color: var(--m-beige); }
-
-        .param-title { 
-        font-size: clamp(0.6rem, 2vw, 0.9rem); /* Automatically scales between 0.6rem and 0.9rem */
-        font-weight: 900; 
-        line-height: 1.1; 
-        margin-bottom: 5px; 
-        text-transform: uppercase; 
-        width: 100%; /* Ensures text knows the boundary */
-        word-wrap: break-word; /* Forces long words to break if necessary */
-        hyphens: auto; /* Adds hyphens for German words like "Flächeneffizienz" */
-        }
-
-        .param-val { 
-        font-size: clamp(1rem, 4vw, 1.8rem); /* Scales the number size for mobile */
-        font-weight: 900; 
-        opacity: 0.7; 
-        }
-        
-        /* Small OK tag when filled */
-        .filled::before { content: "✓"; position: absolute; top: 5px; left: 8px; font-size: 10px; font-weight: bold; background: rgba(0,0,0,0.6); color: white; padding: 2px 5px; border-radius: 2px; }
-
-        /* Modals Background */
-        .modal-bg {
-            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.85); z-index: 100; justify-content: center; align-items: center;
-            backdrop-filter: blur(5px);
-        }
-
-        /* --- Input Modal Styling --- */
-        .modal-content {
-            background: white; padding: 40px; border-top: 15px solid var(--m-black); width: 400px; max-width: 90%;
-            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
-        }
-        .modal-content h2 { margin-top: 0; font-size: 24px; text-transform: uppercase; font-weight: 900; }
-        .modal-content p { font-size: 14px; color: #555; margin-bottom: 25px; line-height: 1.6; }
-        .modal-content input { width: 100%; padding: 15px; border: 3px solid var(--m-black); font-size: 22px; box-sizing: border-box; font-weight: bold;}
-        .modal-btns { margin-top: 25px; display: flex; gap: 10px; align-items: center;}
-
-        /* --- NEW: Result Modal Styling (Minimal, centered popup) --- */
-        #resultModal .modal-content {
-            border-top: none;
-            border: 5px solid var(--m-black);
-            background: var(--m-white);
-            text-align: center;
-            width: 450px;
-            animation: modalPop 0.5s ease-out;
+        .block {
             position: relative;
-        }
-
-        @keyframes modalPop {
-            0% { transform: scale(0.5) translateY(100px); opacity: 0; }
-            100% { transform: scale(1) translateY(0); opacity: 1; }
-        }
-
-        .result-header { font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 2px; color: #555; }
-        
-        /* ADJUSTMENT 3: Center container for rolling number (No image here) */
-        .rolling-container {
-            margin: 20px 0;
+            overflow: hidden;
+            background: var(--card);
+            padding: 14px 16px;
             display: flex;
-            justify-content: center;
-            align-items: center;
+            flex-direction: column;
+            justify-content: space-between;
+            cursor: pointer;
+            border: 0;
+            text-align: left;
+            font: inherit;
+            color: inherit;
+            /* entry animation */
+            opacity: 0;
+            transform: translateY(14px);
+            animation: rise .55s var(--ease) forwards;
+            animation-delay: calc(var(--i) * 55ms + 80ms);
         }
+        @keyframes rise { to { opacity: 1; transform: none; } }
 
-        .rolling-score {
-            font-size: 80px;
-            font-weight: 900;
-            color: var(--m-red);
-            line-height: 1;
-            font-feature-settings: "tnum"; /* Prevents number jumping */
+        .block:focus-visible { outline: 3px solid var(--hi); outline-offset: -3px; }
+
+        /* score fill grows from the bottom */
+        .fill {
+            position: absolute; left: 0; right: 0; bottom: 0; top: 46px;
+            transform-origin: bottom;
+            transform: scaleY(0);
+            transition: transform .7s var(--ease), background-color .3s;
+            border-top: 4px solid transparent;
+            pointer-events: none;
         }
+        .score-hi  .fill { background: var(--hi-tint);  border-top-color: var(--hi); }
+        .score-mid .fill { background: var(--mid-tint); border-top-color: var(--mid); }
+        .score-lo  .fill { background: var(--lo-tint);  border-top-color: var(--lo); }
 
-        .result-eval {
-            font-size: 16px;
-            font-weight: bold;
-            text-transform: uppercase;
-            border-top: 3px solid var(--m-black);
-            padding-top: 15px;
-            margin-top: 15px;
-            letter-spacing: 1px;
+        .b-head, .b-body { position: relative; }
+        .b-head { display: flex; gap: 10px; align-items: baseline; }
+        .num { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); }
+        .title { font-size: clamp(.64rem, 1.2vw, .84rem); font-weight: 700; text-transform: uppercase; letter-spacing: .02em; line-height: 1.15; hyphens: auto; overflow-wrap: anywhere; }
+
+        .val { font-size: clamp(1.1rem, 3.2vw, 2.2rem); font-weight: 700; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+        .val.text { font-size: clamp(.74rem, 1.4vw, .95rem); letter-spacing: 0; line-height: 1.25; }
+        .meta { margin-top: 6px; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+
+        .cta {
+            position: absolute; right: 14px; bottom: 12px;
+            font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+            opacity: 0; transform: translateX(-6px);
+            transition: opacity .2s, transform .25s var(--ease);
         }
+        .block:hover .cta, .block:focus-visible .cta { opacity: 1; transform: none; }
+        .block .title { transition: transform .25s var(--ease); }
+        .block:hover .title { transform: translateX(3px); }
+        .block.filled .cta { display: none; }
 
-        /* Responsiveness */
+        .block.pulse { animation: pulse .5s var(--ease); opacity: 1; transform: none; }
+        @keyframes pulse { 40% { transform: scale(.985); } }
+
+        /* ---------- Legend / footer ---------- */
+        .legend { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 16px; font-size: 12px; color: #3a3833; }
+        .legend span { display: inline-flex; align-items: center; gap: 8px; }
+        .legend i { width: 18px; height: 10px; border-top: 3px solid; }
+        footer { margin-top: 26px; padding-top: 14px; border-top: 1px solid rgba(0,0,0,.12); font-size: 11px; color: var(--muted); }
+
+        /* ---------- Dialogs ---------- */
+        .modal-bg {
+            position: fixed; inset: 0; z-index: 100;
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(20,20,20,.55);
+            opacity: 0; visibility: hidden;
+            transition: opacity .25s, visibility 0s .25s;
+            padding: 16px;
+        }
+        .modal-bg.open { opacity: 1; visibility: visible; transition: opacity .25s; }
+
+        .sheet {
+            background: var(--card);
+            width: 440px; max-width: 100%;
+            padding: 30px 32px 28px;
+            border-top: 6px solid var(--ink);
+            box-shadow: 0 30px 60px -20px rgba(0,0,0,.45);
+            transform: translateY(24px) scale(.98);
+            transition: transform .35s var(--ease);
+            max-height: calc(100vh - 32px); overflow-y: auto;
+        }
+        .modal-bg.open .sheet { transform: none; }
+
+        .sheet h2 { margin: 0 0 8px; font-size: 22px; letter-spacing: -.02em; }
+        .sheet p { margin: 0 0 20px; font-size: 14px; line-height: 1.55; color: #4a4741; }
+        .field-label { display: block; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; margin: 14px 0 6px; }
+        .sheet input, .sheet select {
+            width: 100%; padding: 13px 14px; font: inherit; font-size: 18px; font-weight: 600;
+            background: #fff; color: var(--ink);
+            border: 2px solid var(--ink); border-radius: 0;
+            transition: box-shadow .2s;
+        }
+        .sheet input:focus, .sheet select:focus { outline: none; box-shadow: 0 0 0 4px var(--hi-tint); }
+        .error { color: var(--lo); font-size: 12px; font-weight: 700; margin-top: 8px; min-height: 1em; }
+        .error.shake { animation: shake .35s; }
+        @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+
+        .btns { margin-top: 22px; display: flex; gap: 16px; align-items: center; }
+        .btn {
+            font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+            background: var(--ink); color: #fff; border: 0; padding: 13px 22px; cursor: pointer;
+            transition: transform .15s, background-color .2s;
+        }
+        .btn:hover { background: #333; }
+        .btn:active { transform: scale(.97); }
+        .link { font: inherit; font-size: 12px; background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; }
+
+        /* ---------- Result ---------- */
+        .result .sheet { width: 520px; text-align: left; }
+        .r-label { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+        .r-score { font-size: clamp(3.4rem, 12vw, 5.6rem); font-weight: 700; letter-spacing: -.05em; line-height: 1; margin: 8px 0 4px; font-variant-numeric: tabular-nums; }
+        .r-eval { font-size: 14px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding-bottom: 14px; border-bottom: 2px solid var(--ink); min-height: 1.4em; }
+        .rows { margin: 14px 0 0; padding: 0; list-style: none; }
+        .rows li { display: grid; grid-template-columns: 1fr 120px 34px; gap: 12px; align-items: center; font-size: 12px; padding: 5px 0; }
+        .bar { height: 6px; background: rgba(0,0,0,.08); overflow: hidden; }
+        .bar i { display: block; height: 100%; transform-origin: left; transform: scaleX(0); transition: transform .8s var(--ease); }
+        .rows .n { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+        /* ---------- Small screens: simple two-column list ---------- */
         @media (max-width: 700px) {
-            .mondrian-canvas { height: 70vh; gap: 4px; padding: 4px; border-width: 2px;}
-            .param-title { font-size: 0.75rem; }
-            .param-val { font-size: 1.5rem; }
-            .modal-content { padding: 20px; }
-            .rolling-score { font-size: 50px; }
+            .wrap { padding: 24px 16px; }
+            header { grid-template-columns: 1fr auto; }
+            .canvas { grid-template-columns: 1fr 1fr; grid-template-rows: none; height: auto; }
+            .canvas .block { grid-area: auto; min-height: 112px; }
+            .cta { display: none; }
+            .modal-bg { align-items: flex-end; padding: 0; }
+            .sheet { width: 100%; padding: 24px 20px; transform: translateY(100%); }
+            .rows li { grid-template-columns: 1fr 80px 30px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
         }
     </style>
 </head>
 <body>
+<div class="wrap">
 
-    <h1>Expertensystem: Wohnbau-Ökonomie</h1>
+    <header>
+        <div class="eyebrow">Prototyp · Wohnbau-Ökonomie</div>
+        <h1>Wohnbau-Analysator</h1>
+        <p class="intro">Neun Kostentreiber eines Wohnbaus im Überblick. Klicken Sie auf jedes Feld und erfassen Sie den Wert Ihres Projekts – sobald alle Felder ausgefüllt sind, erscheint das gewichtete Gesamtergebnis.</p>
+        <div class="counter" aria-live="polite"><b id="count">0/9</b><span>Kriterien erfasst</span></div>
+    </header>
 
-    <div class="mondrian-canvas" id="canvas">
-        </div>
+    <div class="progress"><i id="bar"></i></div>
 
-    <div class="modal-bg" id="resultModal">
-        <div class="modal-content">
-            <div class="result-header">Gesamtergebnis</div>
-            
-            <div class="rolling-container">
-                <div class="rolling-score" id="finalScoreCounter">0.0%</div>
-            </div>
+    <div class="canvas" id="canvas"></div>
 
-            <div class="result-eval" id="finalEvaluationText">-</div>
-            
-            <button onclick="location.reload()" style="background: var(--m-black); color:white; padding: 10px 20px; border:none; cursor:pointer; font-weight:bold; margin-top: 25px; text-transform: uppercase; font-size: 11px;">Neue Analyse</button>
-        </div>
+    <div class="legend">
+        <span><i style="border-color: var(--hi)"></i>Zielwert erreicht (ab 80 Punkten)</span>
+        <span><i style="border-color: var(--mid)"></i>Teilweise erreicht (50–79)</span>
+        <span><i style="border-color: var(--lo)"></i>Deutlich verfehlt (unter 50)</span>
     </div>
 
-    <div class="modal-bg" id="inputModal">
-        <div class="modal-content">
-            <h2 id="mTitle" style="margin-top:0"></h2>
-            <p id="mDesc"></p>
-            <label id="mLabel" style="font-size: 11px; font-weight: bold; color: #333; text-transform: uppercase; letter-spacing: 1px;"></label>
-            <input type="number" id="mInput">
-            <div class="modal-btns">
-                <button onclick="save()" style="background: var(--m-black); color:white; padding: 12px 24px; border:none; cursor:pointer; font-weight:bold; text-transform: uppercase; font-size: 12px;">Speichern</button>
-                <button onclick="closeInputModal()" style="background: none; border:none; cursor:pointer; text-decoration: underline; color: #999; font-size: 12px;">Abbrechen</button>
-            </div>
+    <footer>Prototyp aus der Abschlussarbeit CAS Baumanagement, ZHAW, 2026</footer>
+</div>
+
+<div class="modal-bg" id="inputModal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <div class="sheet">
+        <h2 id="mTitle"></h2>
+        <p id="mDesc"></p>
+        <label class="field-label" id="mLabel" for="mInput"></label>
+        <input type="number" id="mInput" inputmode="decimal">
+        <div id="mSelects"></div>
+        <div class="error" id="mError"></div>
+        <div class="btns">
+            <button class="btn" onclick="save()">Speichern</button>
+            <button class="link" onclick="closeInputModal()">Abbrechen</button>
         </div>
     </div>
+</div>
+
+<div class="modal-bg result" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="rLabel">
+    <div class="sheet">
+        <div class="r-label" id="rLabel">Gesamtergebnis</div>
+        <div class="r-score" id="finalScoreCounter">0.0 %</div>
+        <div class="r-eval" id="finalEvaluationText"></div>
+        <ul class="rows" id="rows"></ul>
+        <div class="btns">
+            <button class="btn" onclick="location.reload()">Neue Analyse</button>
+            <button class="link" onclick="closeResultModal()">Werte anpassen</button>
+        </div>
+    </div>
+</div>
 
 <script>
-    // Parameters (Verbatim P1-P9 structure as defined before)
     const data = [
-         { id: 1, name: "Flächeneffizienz", sub: "HNF/GF", w: 0.20, desc: "Verhältnis der Hauptnutzfläche zur Geschossfläche.", iMin: 0, iMax: 1.0, iStep: 0.01, target: 0.75, dir: 'up' },
+        { id: 1, name: "Flächeneffizienz", sub: "HNF/GF", w: 0.20, desc: "Verhältnis der Hauptnutzfläche zur Geschossfläche.", iMin: 0, iMax: 1.0, iStep: 0.01, target: 0.75, dir: 'up' },
         { id: 2, name: "Kompaktheit", sub: "AW/GF", w: 0.15, desc: "Verhältnis der Aussenwandfläche zur Geschossfläche.", iMin: 0.1, iMax: 2.5, iStep: 0.05, target: 0.45, dir: 'down' },
-        { id: 3, name: "Erschliessung", sub: "Whg/Kern", w: 0.15, desc: "Anzahl der Wohnungen pro vertikalem Kern.", iMin: 1, iMax: 10, iStep: 1, target: 5, dir: 'up' },
-        { id: 4, name: "Ausnutzung", sub: "Volumen", w: 0.10, desc: "Verhältnis der realisierten Ausnutzung zum Maximum(0-100%).", iMin: 0, iMax: 100, iStep: 1, target: 100, dir: 'up' },
+        { id: 3, name: "Erschliessung", sub: "Wohnungen pro Geschoss und Kern", w: 0.15, desc: "Anzahl der Wohnungen, die pro Geschoss über einen vertikalen Erschliessungskern erschlossen werden (Spänner).", iMin: 1, iMax: 10, iStep: 1, target: 5, dir: 'up' },
+        { id: 4, name: "Ausnutzung", sub: "Ausnutzung in %", w: 0.10, desc: "Verhältnis der realisierten Ausnutzung zum zulässigen Maximum (0–100 %).", iMin: 0, iMax: 100, iStep: 1, target: 100, dir: 'up' },
         { id: 5, name: "Unterterrain", sub: "UG-Anteil", w: 0.10, desc: "Volumenanteil unter Terrain.", iMin: 0, iMax: 1.0, iStep: 0.05, target: 0.15, dir: 'down' },
-        { id: 6, name: "Installation", sub: "Vertikalität", w: 0.08, desc: "Grad der Schachtbündelung und Steigzonen (0-100%).", iMin: 0, iMax: 100, iStep: 1, target: 100, dir: 'up' },
-        { id: 7, name: "Nachhaltigkeit", sub: "Subvention", w: 0.08, desc: "Erreichung von Minergie/SNBS Standards (Punkte).", iMin: 0, iMax: 100, iStep: 1, target: 100, dir: 'up' },
-        { id: 8, name: "Glasanteil", sub: "Anteil der Fensterflächen an der gesamten Fassadenfläche über Terrain", w: 0.07, desc: "Energieeffizienz der Wohnungen.", iMin: 0, iMax: 1.0, iStep: 0.01, target: 100, dir: 'down' },
-        { id: 9, name: "Optimierte Wohnungsgrösse", sub: "Wohnungsgrösse m²/Anzahl Zimmer", w: 0.07, desc: "Kompaktheit und Nutzbarkeit der Wohnungen.", iMin: 10, iMax: 50, iStep: 0.1, tMin: 22, tMax: 24, type: 'range' },
+        { id: 6, name: "Installation", sub: "Vertikalität in %", w: 0.08, desc: "Grad der Schachtbündelung und Steigzonen (0–100 %).", iMin: 0, iMax: 100, iStep: 1, target: 100, dir: 'up' },
+        { id: 7, name: "Nachhaltigkeit", sub: "Gebäudelabel", w: 0.08, desc: "Angestrebte Schweizer Gebäudelabels. Bei Doppelzertifizierung zählt das höhere Label voll; das zweite schliesst die Hälfte der verbleibenden Lücke zu 100 Punkten, gewichtet mit seiner eigenen Punktzahl.", type: 'labels',
+          groups: [
+              { title: "Minergie", options: [
+                  { label: "Kein Minergie-Label", points: 0 },
+                  { label: "Minergie", points: 60 },
+                  { label: "Minergie-ECO", points: 80 },
+                  { label: "Minergie-P", points: 70 },
+                  { label: "Minergie-P-ECO", points: 95 },
+                  { label: "Minergie-A", points: 75 },
+                  { label: "Minergie-A-ECO", points: 100 }
+              ] },
+              { title: "SNBS-Hochbau", options: [
+                  { label: "Kein SNBS-Label", points: 0 },
+                  { label: "SNBS Silber", points: 75 },
+                  { label: "SNBS Gold", points: 90 },
+                  { label: "SNBS Platin", points: 100 }
+              ] }
+          ] },
+        { id: 8, name: "Glasanteil", sub: "Fensterfläche/Fassadenfläche", w: 0.07, desc: "Anteil der Fensterflächen an der gesamten Fassadenfläche über Terrain.", iMin: 0, iMax: 1.0, iStep: 0.01, target: 0.30, dir: 'down' },
+        { id: 9, name: "Optimierte Wohnungsgrösse", sub: "m² pro Zimmer", w: 0.07, desc: "Wohnungsgrösse geteilt durch die Anzahl Zimmer – Kompaktheit und Nutzbarkeit der Wohnungen.", iMin: 10, iMax: 50, iStep: 0.1, tMin: 22, tMax: 24, type: 'range' },
     ];
 
     let userValues = {};
     let scores = {};
     let activeId = null;
 
-    // Initialize Grid
+    const band = s => s >= 80 ? 'hi' : (s >= 50 ? 'mid' : 'lo');
+
+    // Build grid
     const canvas = document.getElementById('canvas');
-    data.forEach(p => {
-        const el = document.createElement('div');
+    data.forEach((p, i) => {
+        const el = document.createElement('button');
+        el.type = 'button';
         el.className = `block p${p.id}`;
         el.id = `block-${p.id}`;
-        el.innerHTML = `<div class="param-title">${p.name}</div><div class="param-val" id="v${p.id}"></div>`;
+        el.style.setProperty('--i', i);
+        el.innerHTML =
+            `<span class="fill"></span>` +
+            `<div class="b-head"><span class="num">${String(p.id).padStart(2, '0')}</span><span class="title">${p.name}</span></div>` +
+            `<div class="b-body"><div class="val" id="v${p.id}"></div><div class="meta" id="m${p.id}">${p.type === 'labels' ? 'Minergie / SNBS' : p.sub}</div></div>` +
+            `<span class="cta">Erfassen →</span>`;
         el.onclick = () => openInputModal(p.id);
         canvas.appendChild(el);
     });
 
-    // --- Input Modal Logic ---
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeInputModal() { document.getElementById('inputModal').classList.remove('open'); }
+    function closeResultModal() { document.getElementById('resultModal').classList.remove('open'); }
+
     function openInputModal(id) {
         activeId = id;
         const p = data.find(x => x.id === id);
-        document.getElementById('mTitle').innerText = p.name;
-        document.getElementById('mDesc').innerText = p.desc;
-        
+        document.getElementById('mTitle').textContent = p.name;
+        document.getElementById('mDesc').textContent = p.desc;
+        document.getElementById('mError').textContent = '';
+
         const input = document.getElementById('mInput');
-        input.min = p.iMin;
-        input.max = p.iMax;
-        input.step = p.iStep;
-        input.value = userValues[id] || "";
-        
-        document.getElementById('mLabel').innerText = `${p.sub} (${p.iMin} bis ${p.iMax})`;
-        
-        document.getElementById('inputModal').style.display = 'flex';
-        input.focus();
+        const selects = document.getElementById('mSelects');
+        const label = document.getElementById('mLabel');
+
+        if (p.type === 'labels') {
+            input.style.display = 'none';
+            label.style.display = 'none';
+            selects.style.display = 'block';
+            const current = userValues[id] || p.groups.map(() => 0);
+            selects.innerHTML = p.groups.map((g, gi) =>
+                `<label class="field-label" for="mSel${gi}">${g.title}</label>` +
+                `<select id="mSel${gi}">` + g.options.map((o, i) => `<option value="${i}">${o.label}</option>`).join('') + `</select>`
+            ).join('');
+            p.groups.forEach((g, gi) => { document.getElementById(`mSel${gi}`).value = current[gi]; });
+            openModal('inputModal');
+            document.getElementById('mSel0').focus();
+        } else {
+            selects.style.display = 'none';
+            input.style.display = 'block';
+            label.style.display = 'block';
+            input.min = p.iMin;
+            input.max = p.iMax;
+            input.step = p.iStep;
+            input.value = userValues[id] !== undefined ? userValues[id] : "";
+            label.textContent = `${p.sub} (${p.iMin} bis ${p.iMax})`;
+            openModal('inputModal');
+            input.focus();
+        }
     }
 
-    function closeInputModal() { document.getElementById('inputModal').style.display = 'none'; }
+    function scoreFor(p, val) {
+        if (p.type === 'labels') {
+            // Höheres Label zählt voll; das zweite schliesst die Hälfte der Lücke zu 100, gewichtet mit seiner Punktzahl
+            const pts = p.groups.map((g, gi) => g.options[val[gi]].points);
+            const hi = Math.max(...pts), lo = Math.min(...pts);
+            return hi + 0.5 * (100 - hi) * (lo / 100);
+        }
+        if (p.type === 'range') {
+            if (val >= p.tMin && val <= p.tMax) return 100;
+            const diff = val < p.tMin ? p.tMin - val : val - p.tMax;
+            return Math.max(0, 100 - diff * 10);
+        }
+        if (p.dir === 'up') return Math.min(100, (val / p.target) * 100);
+        return val <= p.target ? 100 : Math.max(0, 100 - ((val - p.target) / p.target) * 50);
+    }
 
     function save() {
         const p = data.find(x => x.id === activeId);
-        const val = parseFloat(document.getElementById('mInput').value);
-        
-        if (isNaN(val) || val < p.iMin || val > p.iMax) {
-            alert(`Wert muss zwischen ${p.iMin} und ${p.iMax} liegen.`);
-            return;
+        let val, shown;
+
+        if (p.type === 'labels') {
+            val = p.groups.map((g, gi) => parseInt(document.getElementById(`mSel${gi}`).value, 10));
+            const chosen = p.groups.map((g, gi) => val[gi] > 0 ? g.options[val[gi]].label : null).filter(Boolean);
+            shown = chosen.length ? chosen.join(' + ') : 'Kein Label';
+        } else {
+            val = parseFloat(document.getElementById('mInput').value.replace(',', '.'));
+            if (isNaN(val) || val < p.iMin || val > p.iMax) {
+                const err = document.getElementById('mError');
+                err.textContent = `Bitte einen Wert zwischen ${p.iMin} und ${p.iMax} eingeben.`;
+                err.classList.remove('shake'); void err.offsetWidth; err.classList.add('shake');
+                return;
+            }
+            shown = val;
         }
 
         userValues[activeId] = val;
+        const s = scoreFor(p, val);
+        scores[activeId] = s;
 
-        let s = 0;
-      if (p.type === 'range') {
-        if (val >= p.tMin && val <= p.tMax) {
-            s = 100;
-        } else {
-            const diff = val < p.tMin ? p.tMin - val : val - p.tMax;
-            s = Math.max(0, 100 - (diff * 10)); 
-        }
-    } 
-    else if (p.dir === 'up') {
-        s = Math.min(100, (val / p.target) * 100);
-    } 
-    else {
-        s = val <= p.target ? 100 : Math.max(0, 100 - ((val - p.target) / p.target) * 50);
-    }
+        const valEl = document.getElementById(`v${activeId}`);
+        valEl.textContent = shown;
+        valEl.classList.toggle('text', p.type === 'labels');
+        document.getElementById(`m${activeId}`).textContent = `${Math.round(s)} Punkte`;
 
-    scores[activeId] = s;
-        document.getElementById(`v${activeId}`).innerText = val;
-        document.getElementById(`block-${activeId}`).classList.add('filled');
-        
+        const block = document.getElementById(`block-${activeId}`);
+        block.classList.remove('score-hi', 'score-mid', 'score-lo', 'pulse');
+        block.classList.add('filled', `score-${band(s)}`);
+        block.querySelector('.fill').style.transform = `scaleY(${Math.max(s, 4) / 100})`;
+        void block.offsetWidth; block.classList.add('pulse');
+
         closeInputModal();
         checkAndCalcTotal();
     }
 
-    // --- Calculation and Minimal Result Logic ---
+    document.addEventListener('keydown', e => {
+        if (document.getElementById('inputModal').classList.contains('open')) {
+            if (e.key === 'Enter') save();
+            if (e.key === 'Escape') closeInputModal();
+        } else if (e.key === 'Escape') closeResultModal();
+    });
+
     function checkAndCalcTotal() {
-        let weightedSum = 0;
-        let count = 0;
+        let weightedSum = 0, count = 0;
         data.forEach(p => {
-            if (scores[p.id] !== undefined) {
-                weightedSum += scores[p.id] * p.w;
-                count++;
-            }
+            if (scores[p.id] !== undefined) { weightedSum += scores[p.id] * p.w; count++; }
         });
 
-        if (count === 9) {
-            showRollingResult(weightedSum);
-        }
+        document.getElementById('count').textContent = `${count}/${data.length}`;
+        document.getElementById('bar').style.transform = `scaleX(${count / data.length})`;
+
+        if (count === data.length) setTimeout(() => showResult(weightedSum), 450);
     }
 
-    // Rolling Score Logic (Starts fast, slows down for suspense)
-    function showRollingResult(finalTotal) {
-        // 1. Pop the central result modal
-        const resultModal = document.getElementById('resultModal');
-        resultModal.style.display = 'flex';
+    function showResult(finalTotal) {
+        const rows = document.getElementById('rows');
+        rows.innerHTML = data.map(p => {
+            const s = scores[p.id];
+            return `<li><span>${p.name}</span><span class="bar"><i style="background: var(--${band(s)})" data-s="${s}"></i></span><span class="n">${Math.round(s)}</span></li>`;
+        }).join('');
 
-        const counterDisplay = document.getElementById('finalScoreCounter');
+        openModal('resultModal');
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            rows.querySelectorAll('.bar i').forEach((b, i) => {
+                b.style.transitionDelay = `${i * 50}ms`;
+                b.style.transform = `scaleX(${b.dataset.s / 100})`;
+            });
+        }));
+
+        const counter = document.getElementById('finalScoreCounter');
         const evalText = document.getElementById('finalEvaluationText');
+        evalText.textContent = '';
+        const duration = 1200, start = performance.now();
 
-        // Animation settings
-        const duration = 2000; // Counter takes 2 seconds
-        const startTime = performance.now();
-
-        function updateCounter(currentTime) {
-            const elapsed = currentTime - startTime;
-            const progress = Math.min(elapsed / duration, 1);
-
-            // Easing function (easeOutQuad) for "suspense" feel
-            const easedProgress = progress * (2 - progress);
-
-            const currentValue = (finalTotal * easedProgress).toFixed(1);
-            counterDisplay.innerText = currentValue + "%";
-
-            if (progress < 1) {
-                requestAnimationFrame(updateCounter);
-            } else {
-                // Counting finished. Show evaluation text.
-                let ev = finalTotal > 80 ? "HOHE EFFIZIENZ (A-Bereich)" : (finalTotal > 60 ? "MODERATE BILANZ (B-Bereich)" : "DEFIZITÄR (C-Bereich)");
-                evalText.innerText = ev;
-                // --- ADJUSTMENT 3: CONDITION FOR IMAGE IS REMOVED ---
-            }
+        function tick(now) {
+            const t = Math.min((now - start) / duration, 1);
+            const eased = 1 - Math.pow(1 - t, 3);
+            counter.textContent = (finalTotal * eased).toFixed(1) + " %";
+            if (t < 1) requestAnimationFrame(tick);
+            else evalText.textContent = finalTotal > 80 ? "Hohe Effizienz (A-Bereich)" : (finalTotal > 60 ? "Moderate Bilanz (B-Bereich)" : "Defizitär (C-Bereich)");
         }
-
-        // Start animation
-        requestAnimationFrame(updateCounter);
+        requestAnimationFrame(tick);
     }
 
-    // Close Modals on background click
-    window.onclick = function(event) {
-        const inputM = document.getElementById('inputModal');
-        const resultM = document.getElementById('resultModal');
-        if (event.target === inputM) closeInputModal();
-    }
+    ['inputModal', 'resultModal'].forEach(id => {
+        document.getElementById(id).addEventListener('click', e => {
+            if (e.target.id === id) document.getElementById(id).classList.remove('open');
+        });
+    });
 </script>
 </body>
 </html>
